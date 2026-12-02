@@ -60,6 +60,7 @@ fun DevicesScreen(viewModel: MainViewModel) {
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             TopAppBar(
                 colors = clearTopBarColors(),

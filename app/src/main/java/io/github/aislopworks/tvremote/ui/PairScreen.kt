@@ -49,6 +49,7 @@ fun PairScreen(viewModel: MainViewModel, draft: TvDevice) {
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             TopAppBar(
                 colors = clearTopBarColors(),
