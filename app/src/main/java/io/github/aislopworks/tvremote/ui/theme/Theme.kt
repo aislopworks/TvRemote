@@ -3,6 +3,7 @@ package io.github.aislopworks.tvremote.ui.theme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.TopAppBarColors
@@ -10,6 +11,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -85,5 +87,9 @@ fun clearTopBarColors(): TopAppBarColors = TopAppBarDefaults.topAppBarColors(
 /** Always dark: it's mostly used in a dark bedroom. */
 @Composable
 fun TvRemoteTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Colors, shapes = AppShapes, typography = AppTypography, content = content)
+    MaterialTheme(colorScheme = Colors, shapes = AppShapes, typography = AppTypography) {
+        // Screens draw on a transparent background over the gradient, so set the default text
+        // and icon colour here; otherwise anything outside a Surface falls back to black.
+        CompositionLocalProvider(LocalContentColor provides Colors.onBackground, content = content)
+    }
 }
