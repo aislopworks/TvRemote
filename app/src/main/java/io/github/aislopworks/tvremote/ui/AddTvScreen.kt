@@ -81,9 +81,9 @@ fun AddTvScreen(viewModel: MainViewModel) {
             when {
                 discovery.scanning -> Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Text("Searching…", modifier = Modifier.padding(start = 12.dp))
+                    Text("Checking every device on your Wi-Fi. This takes about 15 seconds…", modifier = Modifier.padding(start = 12.dp))
                 }
-                discovery.found.isEmpty() -> Text(
+                discovery.found.isEmpty() && discovery.unsupported.isEmpty() -> Text(
                     "No TVs found. Check the TV is on and on the same Wi-Fi as this phone, or type its address below.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -103,6 +103,26 @@ fun AddTvScreen(viewModel: MainViewModel) {
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        }
+                    }
+                }
+            }
+            discovery.unsupported.forEach { tv ->
+                Card(
+                    Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f)),
+                    border = GlassBorder,
+                ) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
+                        Icon(Icons.Filled.Tv, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(Modifier.padding(start = 16.dp)) {
+                            Text(tv.name, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "${tv.brand.displayName} · ${tv.host} · not supported",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(tv.brand.reason, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
                         }
                     }
                 }
