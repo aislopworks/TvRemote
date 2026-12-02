@@ -1,0 +1,115 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Test and build APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # only used by the "Publish release" step, which runs on main only
+    env:
+      # Every build gets a higher version, so the app can tell when an update is newer.
+      APP_VERSION_NAME: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Also checks that the committed Gradle wrapper is genuine.
+      - uses: gradle/actions/setup-gradle@v5
+
+      # The release build here is signed with the debug key; it checks that R8 shrinking works.
+      - name: Unit tests, lint, debug APK and release build check
+        run: |
+          set -o pipefail
+          ./gradlew --no-configuration-cache --continue :core:test :app:lintDebug :app:assembleDebug :app:assembleRelease 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
+      # Turns compiler, lint and test errors into annotations, so they're visible on the
+      # pull request without opening the full log.
+      - name: Summarize errors
+        if: failure()
+        run: |
+          grep -E '^e: |error:|Error:|FAILED|What went wrong|> .*' "$RUNNER_TEMP/gradle.log" \
+            | grep -v '^> Task' | head -60 > "$RUNNER_TEMP/errors.txt" || true
+          for f in app/build/intermediates/lint_intermediate_text_report/debug/*/lint-results*.txt app/build/reports/lint-results-debug.txt; do
+            [ -f "$f" ] && grep -E 'Error:' "$f" | head -20 >> "$RUNNER_TEMP/errors.txt"
+          done
+          split -l 6 "$RUNNER_TEMP/errors.txt" "$RUNNER_TEMP/err_"
+          for part in "$RUNNER_TEMP"/err_*; do
+            msg=$(sed -e 's/%/%25/g' "$part" | awk 'BEGIN{ORS="%0A"} {print}')
+            echo "::error title=Build error::$msg"
+          done
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v5
+        with:
+          name: couch-remote-debug-${{ env.APP_VERSION_NAME }}
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: reports
+          path: |
+            core/build/reports
+            app/build/reports
+          if-no-files-found: ignore
+
+      - name: Prepare release signing key
+        id: signing
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::RELEASE_KEYSTORE_BASE64 is not set, so no release was published. See README > Publishing updates."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.p12"
+          echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed release APK
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          ./gradlew --no-configuration-cache :app:assembleRelease
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/couch-remote-$APP_VERSION_NAME.apk"
+          cd dist && sha256sum "couch-remote-$APP_VERSION_NAME.apk" > "couch-remote-$APP_VERSION_NAME.apk.sha256"
+
+      - name: Publish release
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$APP_VERSION_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Couch Remote $APP_VERSION_NAME" \
+            --notes "$(git log -1 --pretty=%B)" \
+            --latest
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.p12"
