@@ -34,10 +34,11 @@ jobs:
       # Also checks that the committed Gradle wrapper is genuine.
       - uses: gradle/actions/setup-gradle@v5
 
-      - name: Unit tests, lint and debug APK
+      # The release build here is signed with the debug key; it checks that R8 shrinking works.
+      - name: Unit tests, lint, debug APK and release build check
         run: |
           set -o pipefail
-          ./gradlew --no-configuration-cache --continue :core:test :app:lintDebug :app:assembleDebug 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+          ./gradlew --no-configuration-cache --continue :core:test :app:lintDebug :app:assembleDebug :app:assembleRelease 2>&1 | tee "$RUNNER_TEMP/gradle.log"
 
       # Turns compiler, lint and test errors into annotations, so they're visible on the
       # pull request without opening the full log.
