@@ -145,9 +145,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Stops searching and forgets the results, so the next visit to "Add a TV" searches afresh. */
     private fun stopDiscovery() {
         discoveryJob?.cancel()
         discoveryJob = null
+        _discovery.value = DiscoveryState()
     }
 
     // endregion
