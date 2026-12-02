@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -30,6 +31,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,11 +41,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.aislopworks.tvremote.ui.theme.GlassBorder
+import io.github.aislopworks.tvremote.ui.theme.clearTopBarColors
 import io.github.aislopworks.tvremote.core.TvBrand
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,8 +61,10 @@ fun AddTvScreen(viewModel: MainViewModel) {
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = clearTopBarColors(),
                 title = { Text("Add a TV") },
                 navigationIcon = {
                     IconButton(onClick = { viewModel.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
@@ -81,7 +88,11 @@ fun AddTvScreen(viewModel: MainViewModel) {
                 )
             }
             discovery.found.forEach { tv ->
-                Card(Modifier.fillMaxWidth().clickable { viewModel.addDiscovered(tv) }) {
+                Card(
+                    Modifier.fillMaxWidth().clickable { viewModel.addDiscovered(tv) },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f)),
+                    border = GlassBorder,
+                ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Tv, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Column(Modifier.padding(start = 16.dp)) {
@@ -98,33 +109,35 @@ fun AddTvScreen(viewModel: MainViewModel) {
             OutlinedButton(onClick = viewModel::startDiscovery, enabled = !discovery.scanning) { Text("Search again") }
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            ManualEntry(onSubmit = viewModel::addManually)
+            ManualEntry(viewModel)
         }
     }
 }
 
 @Composable
-private fun ManualEntry(onSubmit: (name: String, address: String, brand: TvBrand) -> String?) {
+private fun ManualEntry(viewModel: MainViewModel) {
+    val state by viewModel.manualState.collectAsStateWithLifecycle()
     var name by rememberSaveable { mutableStateOf("") }
     var address by rememberSaveable { mutableStateOf("") }
+    var pickBrand by rememberSaveable { mutableStateOf(false) }
     var brand by rememberSaveable { mutableStateOf(TvBrand.SONY) }
-    var error by rememberSaveable { mutableStateOf<String?>(null) }
+    val failed = state as? ManualState.Failed
+    val detecting = state == ManualState.Detecting
 
     Text("Or type the TV's address", style = MaterialTheme.typography.titleMedium)
     Text(
-        "On a Sony Bravia: Settings > Network > Advanced settings > Network status shows the IP address.",
+        "The app works out the brand by itself. On a Sony Bravia, Settings > Network > Advanced settings > Network status shows the IP address.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    val addressError = error
     OutlinedTextField(
         value = address,
-        onValueChange = { address = it.take(64); error = null },
+        onValueChange = { address = it.take(64); viewModel.clearManualError() },
         label = { Text("IP address, e.g. 192.168.1.23") },
         singleLine = true,
-        isError = addressError != null,
-        supportingText = if (addressError != null) {
-            { Text(addressError) }
+        isError = failed != null,
+        supportingText = if (failed != null) {
+            { Text(failed.message) }
         } else {
             null
         },
@@ -139,23 +152,42 @@ private fun ManualEntry(onSubmit: (name: String, address: String, brand: TvBrand
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         modifier = Modifier.fillMaxWidth(),
     )
-    Column(Modifier.selectableGroup()) {
-        TvBrand.entries.forEach { option ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .selectable(selected = option == brand, onClick = { brand = option }, role = Role.RadioButton)
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = option == brand, onClick = null)
-                Text(option.displayName + if (option.isBeta) " (beta)" else "", modifier = Modifier.padding(start = 12.dp))
+
+    if (pickBrand) {
+        Column(Modifier.selectableGroup()) {
+            TvBrand.entries.forEach { option ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .selectable(selected = option == brand, onClick = { brand = option }, role = Role.RadioButton)
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = option == brand, onClick = null)
+                    Text(option.displayName + if (option.isBeta) " (beta)" else "", modifier = Modifier.padding(start = 12.dp))
+                }
             }
         }
+        Button(
+            onClick = { viewModel.addManually(name, address, brand) },
+            enabled = address.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Next") }
+    } else {
+        Button(
+            onClick = { viewModel.detectAndAdd(name, address) },
+            enabled = address.isNotBlank() && !detecting,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            if (detecting) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                Text("Looking for the TV…", modifier = Modifier.padding(start = 12.dp))
+            } else {
+                Text("Find TV")
+            }
+        }
+        if (failed?.canPickBrand == true) {
+            TextButton(onClick = { pickBrand = true }) { Text("Choose the brand myself") }
+        }
     }
-    Button(
-        onClick = { error = onSubmit(name, address, brand) },
-        enabled = address.isNotBlank(),
-        modifier = Modifier.fillMaxWidth(),
-    ) { Text("Next") }
 }

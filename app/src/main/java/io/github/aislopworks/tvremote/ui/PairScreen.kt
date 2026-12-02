@@ -32,11 +32,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.aislopworks.tvremote.ui.theme.clearTopBarColors
 import io.github.aislopworks.tvremote.core.TvBrand
 import io.github.aislopworks.tvremote.core.TvDevice
 
@@ -46,8 +48,10 @@ fun PairScreen(viewModel: MainViewModel, draft: TvDevice) {
     val state by viewModel.pairState.collectAsStateWithLifecycle()
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = clearTopBarColors(),
                 title = { Text("Connect to ${draft.name}") },
                 navigationIcon = {
                     IconButton(onClick = { viewModel.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }

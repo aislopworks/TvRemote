@@ -3,7 +3,7 @@
 A Wi-Fi TV remote for Android, built first for **Sony Bravia** TVs (around 2013 to 2016 and later),
 with beta support for **Roku**, **LG webOS** and **Samsung** (2016+) TVs.
 
-- Finds TVs on your Wi-Fi automatically, or you type the TV's IP address.
+- Finds every supported TV on your Wi-Fi automatically, or you type an IP address and it works out the brand itself.
 - Pairs once with a PIN shown on the TV, or with a pre-shared key.
 - Power, volume (also with the phone's own volume buttons), mute, channels, arrows and OK,
   back, home, options, input, info, numbers, and play/pause/stop/rewind/fast-forward.
@@ -37,7 +37,9 @@ Tip: give the TV a fixed IP address in your router's settings so the phone alway
 1. On your phone, open this page:
    **https://github.com/aislopworks/TvRemote/releases/latest**
 2. Tap the file ending in **.apk** (for example `couch-remote-1.0.12.apk`) to download it.
-3. Open the download. Android will ask whether your browser may install apps.
+3. Open the download **from Chrome** (tap "Open" in Chrome's download bar, or Chrome menu > Downloads).
+   Opening it from another app, such as Samsung's My Files, can fail with "App not installed".
+   Android will ask whether your browser may install apps.
    Tap **Settings**, switch on **Allow from this source**, go back and tap **Install**.
 4. Open **Couch Remote**, tap **Add your TV**, pick your Bravia from the list and tap **Show PIN on TV**
    (or type your pre-shared key).
@@ -46,6 +48,8 @@ Tip: give the TV a fixed IP address in your router's settings so the phone alway
 
 The app checks for a new version each time it opens. When one is ready it asks you, downloads it,
 checks it's genuine (same signing key and checksum) and Android asks you to confirm the install.
+While the update downloads and installs, the app shows an "Updating" screen and can't be used,
+then it restarts on the new version.
 The first time, Android also asks you to allow Couch Remote to install updates.
 You can check by hand in **Settings > Check for updates**.
 

@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Build
 import io.github.aislopworks.tvremote.core.ControllerFactory
 import io.github.aislopworks.tvremote.core.LocalNetwork
+import io.github.aislopworks.tvremote.core.discovery.BrandDetector
 import io.github.aislopworks.tvremote.core.discovery.SsdpDiscovery
 import io.github.aislopworks.tvremote.data.DeviceRepository
 import io.github.aislopworks.tvremote.data.SecureStore
@@ -34,6 +35,8 @@ class AppContainer(app: Application) {
     )
 
     val discovery = SsdpDiscovery(tvHttp)
+
+    val brandDetector = BrandDetector(tvHttp)
 
     val updates = UpdateManager(app, appScope)
 }
