@@ -22,6 +22,12 @@ interface TvController : Closeable {
     /** Sends one key press. Throws [TvException] when the TV can't be reached or refuses it. */
     suspend fun send(key: RemoteKey)
 
+    /**
+     * Renews expiring credentials while they still work, so the user doesn't have to pair again.
+     * Returns the device with new credentials to save, or null if nothing changed.
+     */
+    suspend fun refreshCredentials(): TvDevice? = null
+
     /** Releases sockets. Safe to call more than once. */
     override fun close() {}
 }

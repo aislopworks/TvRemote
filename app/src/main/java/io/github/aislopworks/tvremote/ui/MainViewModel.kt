@@ -237,6 +237,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         repository.lastDeviceId = deviceId
         navigate(Screen.Remote(deviceId))
         val device = repository.find(deviceId) ?: return
+        startController(device)
+        // Quietly renew a login that expires (Sony PIN pairing) while it still works.
+        viewModelScope.launch {
+            val renewed = remoteController?.refreshCredentials() ?: return@launch
+            try {
+                repository.save(renewed)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@launch
+            }
+            if (screen.value == Screen.Remote(deviceId)) startController(renewed)
+        }
+    }
+
+    private fun startController(device: TvDevice) {
         closeRemote()
         val controller = container.controllers.create(device)
         val queue = Channel<RemoteKey>(capacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -251,6 +267,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     throw e
                 } catch (e: TvException) {
                     _message.value = e.message
+                    if (e.kind == TvException.Kind.NOT_PAIRED) {
+                        // Take the user straight to pairing instead of leaving dead buttons.
+                        repair(device)
+                        return@launch
+                    }
                 } catch (e: Exception) {
                     _message.value = "Something went wrong talking to the TV."
                 }

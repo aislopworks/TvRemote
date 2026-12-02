@@ -75,17 +75,35 @@ class SonyBraviaController(
         }
     }
 
-    private suspend fun register(pin: String?): PairResult {
-        val params = buildJsonArray {
-            add(
-                buildJsonObject {
-                    put("clientid", clientId)
-                    put("nickname", clientName)
-                    put("level", "private")
-                },
-            )
-            add(buildJsonArray { add(buildJsonObject { put("value", "yes"); put("function", "WOL") }) })
+    /**
+     * The PIN login cookie expires after a couple of weeks. Registering again while it is still
+     * valid returns a fresh one without a new PIN.
+     */
+    override suspend fun refreshCredentials(): TvDevice? {
+        if (device.preSharedKey != null || device.authToken == null) return null
+        return try {
+            val response = rpc("accessControl", "actRegister", registerParams())
+            response.authCookie?.takeIf { response.isOk && it != device.authToken }?.let { device.copy(authToken = it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            null
         }
+    }
+
+    private fun registerParams() = buildJsonArray {
+        add(
+            buildJsonObject {
+                put("clientid", clientId)
+                put("nickname", clientName)
+                put("level", "private")
+            },
+        )
+        add(buildJsonArray { add(buildJsonObject { put("value", "yes"); put("function", "WOL") }) })
+    }
+
+    private suspend fun register(pin: String?): PairResult {
+        val params = registerParams()
         val auth = pin?.let { "Basic " + Base64.getEncoder().encodeToString(":${it.trim()}".toByteArray()) }
         val response = rpc("accessControl", "actRegister", params, authorization = auth, sendSavedAuth = false)
 

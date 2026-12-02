@@ -88,4 +88,11 @@ class SonyBraviaControllerTest {
         val off = server.takeRequest().body.readUtf8()
         assertTrue(off.contains("setPowerStatus") && off.contains("false"))
     }
+
+    @Test fun `refresh renews the PIN cookie while it still works`() = runTest {
+        server.enqueue(MockResponse().setBody("""{"result":[],"id":1}""").addHeader("Set-Cookie", "auth=fresh; Path=/sony/"))
+        val renewed = controller(device(token = "old")).refreshCredentials()
+        assertEquals("fresh", renewed?.authToken)
+        assertEquals("auth=old", server.takeRequest().getHeader("Cookie"))
+    }
 }
