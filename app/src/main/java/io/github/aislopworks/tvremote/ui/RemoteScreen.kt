@@ -1,6 +1,9 @@
 package io.github.aislopworks.tvremote.ui
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -61,6 +64,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -72,10 +78,14 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aislopworks.tvremote.core.RemoteKey
+import io.github.aislopworks.tvremote.core.TvDevice
+import io.github.aislopworks.tvremote.ui.theme.AccentBrush
+import io.github.aislopworks.tvremote.ui.theme.GlassBorder
+import io.github.aislopworks.tvremote.ui.theme.PowerRed
+import io.github.aislopworks.tvremote.ui.theme.clearTopBarColors
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -90,9 +100,11 @@ fun RemoteScreen(viewModel: MainViewModel, deviceId: String) {
     var showNumbers by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text(device?.name ?: "Remote") },
+                colors = clearTopBarColors(),
+                title = {},
                 navigationIcon = {
                     IconButton(onClick = { viewModel.back() }) {
                         Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = "My TVs")
@@ -124,109 +136,156 @@ fun RemoteScreen(viewModel: MainViewModel, deviceId: String) {
         fun on(key: RemoteKey) = key in supported
 
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
+            Header(device, powerEnabled = on(RemoteKey.POWER)) { press(RemoteKey.POWER) }
+
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                RemoteButton("Power", Icons.Filled.PowerSettingsNew, { press(RemoteKey.POWER) }, enabled = on(RemoteKey.POWER),
-                    container = Color(0xFFB3261E), content = Color.White)
-                RemoteButton("Input", Icons.AutoMirrored.Filled.Input, { press(RemoteKey.INPUT) }, enabled = on(RemoteKey.INPUT))
-                RemoteButton(if (showNumbers) "Hide numbers" else "Numbers", if (showNumbers) Icons.Filled.Close else Icons.Filled.Dialpad,
-                    { showNumbers = !showNumbers }, enabled = true)
+                LabeledButton("Input", Icons.AutoMirrored.Filled.Input, on(RemoteKey.INPUT)) { press(RemoteKey.INPUT) }
+                LabeledButton("Home", Icons.Filled.Home, on(RemoteKey.HOME)) { press(RemoteKey.HOME) }
+                LabeledButton("Options", Icons.Filled.Menu, on(RemoteKey.MENU)) { press(RemoteKey.MENU) }
+                LabeledButton(if (showNumbers) "Close" else "123", if (showNumbers) Icons.Filled.Close else Icons.Filled.Dialpad, true) {
+                    showNumbers = !showNumbers
+                }
             }
 
             if (showNumbers) NumberPad(press, enabled = on(RemoteKey.NUM_0))
 
             DPad(press, enabled = on(RemoteKey.OK))
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                RemoteButton("Back", Icons.AutoMirrored.Filled.Undo, { press(RemoteKey.BACK) }, enabled = on(RemoteKey.BACK))
-                RemoteButton("Home", Icons.Filled.Home, { press(RemoteKey.HOME) }, enabled = on(RemoteKey.HOME))
-                RemoteButton("Options", Icons.Filled.Menu, { press(RemoteKey.MENU) }, enabled = on(RemoteKey.MENU))
-            }
-
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Rocker("Volume", "VOL", { press(RemoteKey.VOLUME_UP) }, { press(RemoteKey.VOLUME_DOWN) }, enabled = on(RemoteKey.VOLUME_UP))
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    RemoteButton("Mute", Icons.AutoMirrored.Filled.VolumeOff, { press(RemoteKey.MUTE) }, enabled = on(RemoteKey.MUTE))
-                    RemoteButton("Info", Icons.Filled.Info, { press(RemoteKey.INFO) }, enabled = on(RemoteKey.INFO))
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    LabeledButton("Back", Icons.AutoMirrored.Filled.Undo, on(RemoteKey.BACK)) { press(RemoteKey.BACK) }
+                    LabeledButton("Mute", Icons.AutoMirrored.Filled.VolumeOff, on(RemoteKey.MUTE)) { press(RemoteKey.MUTE) }
+                    LabeledButton("Info", Icons.Filled.Info, on(RemoteKey.INFO)) { press(RemoteKey.INFO) }
                 }
                 Rocker("Channel", "CH", { press(RemoteKey.CHANNEL_UP) }, { press(RemoteKey.CHANNEL_DOWN) }, enabled = on(RemoteKey.CHANNEL_UP))
             }
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                SmallButton("Rewind", Icons.Filled.FastRewind, { press(RemoteKey.REWIND) }, on(RemoteKey.REWIND), repeat = true)
-                SmallButton("Play", Icons.Filled.PlayArrow, { press(RemoteKey.PLAY) }, on(RemoteKey.PLAY))
-                SmallButton("Pause", Icons.Filled.Pause, { press(RemoteKey.PAUSE) }, on(RemoteKey.PAUSE))
-                SmallButton("Stop", Icons.Filled.Stop, { press(RemoteKey.STOP) }, on(RemoteKey.STOP))
-                SmallButton("Fast forward", Icons.Filled.FastForward, { press(RemoteKey.FAST_FORWARD) }, on(RemoteKey.FAST_FORWARD), repeat = true)
-            }
+            MediaBar(press, ::on)
 
             Text(
-                "Tip: your phone's volume buttons also change the TV's volume.",
+                "Your phone's volume buttons also change the TV's volume.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun Header(device: TvDevice, powerEnabled: Boolean, onPower: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(device.name, style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                Text(
+                    "${device.brand.displayName} · ${device.host}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+        PressSurface(
+            label = "Power",
+            onPress = onPower,
+            enabled = powerEnabled,
+            shape = CircleShape,
+            container = PowerRed,
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+            modifier = Modifier.size(60.dp),
+        ) {
+            Icon(Icons.Filled.PowerSettingsNew, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
         }
     }
 }
 
 @Composable
 private fun DPad(press: (RemoteKey) -> Unit, enabled: Boolean) {
-    val size = 216.dp
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.size(size)) {
-        Box(Modifier.fillMaxSize()) {
-            PadKey("Up", Icons.Filled.KeyboardArrowUp, { press(RemoteKey.UP) }, enabled, Modifier.align(Alignment.TopCenter))
-            PadKey("Down", Icons.Filled.KeyboardArrowDown, { press(RemoteKey.DOWN) }, enabled, Modifier.align(Alignment.BottomCenter))
-            PadKey("Left", Icons.AutoMirrored.Filled.KeyboardArrowLeft, { press(RemoteKey.LEFT) }, enabled, Modifier.align(Alignment.CenterStart))
-            PadKey("Right", Icons.AutoMirrored.Filled.KeyboardArrowRight, { press(RemoteKey.RIGHT) }, enabled, Modifier.align(Alignment.CenterEnd))
-            PressSurface(
-                label = "OK",
-                onPress = { press(RemoteKey.OK) },
-                enabled = enabled,
-                shape = CircleShape,
-                container = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.align(Alignment.Center).size(84.dp),
-            ) {
-                Text("OK", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimary)
-            }
+    val ring = Brush.radialGradient(
+        listOf(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.surfaceContainer),
+    )
+    Box(
+        Modifier
+            .size(236.dp)
+            .clip(CircleShape)
+            .background(ring)
+            .border(GlassBorder, CircleShape),
+    ) {
+        PadKey("Up", Icons.Filled.KeyboardArrowUp, { press(RemoteKey.UP) }, enabled, Modifier.align(Alignment.TopCenter).padding(top = 6.dp))
+        PadKey("Down", Icons.Filled.KeyboardArrowDown, { press(RemoteKey.DOWN) }, enabled, Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp))
+        PadKey("Left", Icons.AutoMirrored.Filled.KeyboardArrowLeft, { press(RemoteKey.LEFT) }, enabled, Modifier.align(Alignment.CenterStart).padding(start = 6.dp))
+        PadKey("Right", Icons.AutoMirrored.Filled.KeyboardArrowRight, { press(RemoteKey.RIGHT) }, enabled, Modifier.align(Alignment.CenterEnd).padding(end = 6.dp))
+        PressSurface(
+            label = "OK",
+            onPress = { press(RemoteKey.OK) },
+            enabled = enabled,
+            shape = CircleShape,
+            brush = AccentBrush,
+            modifier = Modifier.align(Alignment.Center).size(92.dp),
+        ) {
+            Text("OK", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimary)
         }
     }
 }
 
 @Composable
 private fun PadKey(label: String, icon: ImageVector, onPress: () -> Unit, enabled: Boolean, modifier: Modifier) {
-    PressSurface(
-        label = label,
-        onPress = onPress,
-        enabled = enabled,
-        repeat = true,
-        shape = CircleShape,
-        container = Color.Transparent,
-        modifier = modifier.size(66.dp),
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(40.dp))
+    PressSurface(label, onPress, enabled, repeat = true, shape = CircleShape, container = Color.Transparent, modifier = modifier.size(64.dp)) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(38.dp))
     }
 }
 
 @Composable
 private fun Rocker(label: String, short: String, onUp: () -> Unit, onDown: () -> Unit, enabled: Boolean) {
-    Surface(
-        shape = RoundedCornerShape(36.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.width(72.dp).alpha(if (enabled) 1f else 0.35f),
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .width(76.dp)
+            .clip(RoundedCornerShape(38.dp))
+            .background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.surfaceContainer)))
+            .border(GlassBorder, RoundedCornerShape(38.dp))
+            .alpha(if (enabled) 1f else 0.35f),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            PressSurface("$label up", onUp, enabled, repeat = true, shape = CircleShape, container = Color.Transparent, modifier = Modifier.size(72.dp)) {
-                Icon(Icons.Filled.Add, contentDescription = null)
-            }
-            Text(short, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            PressSurface("$label down", onDown, enabled, repeat = true, shape = CircleShape, container = Color.Transparent, modifier = Modifier.size(72.dp)) {
-                Icon(Icons.Filled.Remove, contentDescription = null)
-            }
+        PressSurface("$label up", onUp, enabled, repeat = true, shape = CircleShape, container = Color.Transparent, modifier = Modifier.size(76.dp)) {
+            Icon(Icons.Filled.Add, contentDescription = null)
         }
+        Text(short, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        PressSurface("$label down", onDown, enabled, repeat = true, shape = CircleShape, container = Color.Transparent, modifier = Modifier.size(76.dp)) {
+            Icon(Icons.Filled.Remove, contentDescription = null)
+        }
+    }
+}
+
+@Composable
+private fun MediaBar(press: (RemoteKey) -> Unit, on: (RemoteKey) -> Boolean) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(32.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f))
+            .border(GlassBorder, RoundedCornerShape(32.dp))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        MediaKey("Rewind", Icons.Filled.FastRewind, on(RemoteKey.REWIND), repeat = true) { press(RemoteKey.REWIND) }
+        MediaKey("Play", Icons.Filled.PlayArrow, on(RemoteKey.PLAY)) { press(RemoteKey.PLAY) }
+        MediaKey("Pause", Icons.Filled.Pause, on(RemoteKey.PAUSE)) { press(RemoteKey.PAUSE) }
+        MediaKey("Stop", Icons.Filled.Stop, on(RemoteKey.STOP)) { press(RemoteKey.STOP) }
+        MediaKey("Fast forward", Icons.Filled.FastForward, on(RemoteKey.FAST_FORWARD), repeat = true) { press(RemoteKey.FAST_FORWARD) }
+    }
+}
+
+@Composable
+private fun MediaKey(label: String, icon: ImageVector, enabled: Boolean, repeat: Boolean = false, onPress: () -> Unit) {
+    PressSurface(label, onPress, enabled, repeat = repeat, shape = CircleShape, container = Color.Transparent, modifier = Modifier.size(52.dp)) {
+        Icon(icon, contentDescription = null)
     }
 }
 
@@ -246,6 +305,7 @@ private fun NumberPad(press: (RemoteKey) -> Unit, enabled: Boolean) {
                             enabled = enabled,
                             shape = CircleShape,
                             container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = GlassBorder,
                             modifier = Modifier.size(64.dp),
                         ) { Text(digit.toString(), style = MaterialTheme.typography.titleLarge) }
                     }
@@ -256,34 +316,31 @@ private fun NumberPad(press: (RemoteKey) -> Unit, enabled: Boolean) {
 }
 
 @Composable
-private fun RemoteButton(
-    label: String,
-    icon: ImageVector,
-    onPress: () -> Unit,
-    enabled: Boolean,
-    container: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    content: Color = MaterialTheme.colorScheme.onSurface,
-) {
+private fun LabeledButton(label: String, icon: ImageVector, enabled: Boolean, onPress: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        PressSurface(label, onPress, enabled, shape = CircleShape, container = container, modifier = Modifier.size(64.dp)) {
-            Icon(icon, contentDescription = null, tint = content)
+        PressSurface(
+            label = label,
+            onPress = onPress,
+            enabled = enabled,
+            shape = RoundedCornerShape(20.dp),
+            container = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = GlassBorder,
+            modifier = Modifier.size(56.dp),
+        ) {
+            Icon(icon, contentDescription = null)
         }
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp))
-    }
-}
-
-@Composable
-private fun SmallButton(label: String, icon: ImageVector, onPress: () -> Unit, enabled: Boolean, repeat: Boolean = false, size: Dp = 52.dp) {
-    PressSurface(label, onPress, enabled, repeat = repeat, shape = CircleShape,
-        container = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.size(size)) {
-        Icon(icon, contentDescription = null)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
+        )
     }
 }
 
 /**
- * A button that reacts on finger-down (feels faster than on-release), gives a haptic tick, and
- * optionally repeats while held, like a real remote's volume button.
+ * A button that reacts on finger-down (feels faster than on-release), gives a haptic tick,
+ * shrinks slightly while pressed, and optionally repeats while held, like a real remote.
  */
 @Composable
 private fun PressSurface(
@@ -293,18 +350,22 @@ private fun PressSurface(
     modifier: Modifier = Modifier,
     repeat: Boolean = false,
     shape: Shape,
-    container: Color,
+    container: Color = Color.Transparent,
+    brush: Brush? = null,
+    border: BorderStroke? = null,
     content: @Composable () -> Unit,
 ) {
     val view = LocalView.current
     val currentOnPress by rememberUpdatedState(onPress)
     var pressed by remember { mutableStateOf(false) }
-    val pressedColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+    val pressedOverlay = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
 
     Surface(
         shape = shape,
-        color = if (pressed) pressedColor else container,
+        color = if (pressed && brush == null) pressedOverlay else container,
+        border = border,
         modifier = modifier
+            .scale(if (pressed) 0.94f else 1f)
             .alpha(if (enabled) 1f else 0.35f)
             .semantics {
                 contentDescription = label
@@ -341,7 +402,10 @@ private fun PressSurface(
                 }
             },
     ) {
-        Box(contentAlignment = Alignment.Center) { content() }
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = if (brush != null) Modifier.background(brush) else Modifier,
+        ) { content() }
     }
 }
 

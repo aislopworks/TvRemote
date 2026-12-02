@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,12 +30,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.aislopworks.tvremote.ui.theme.AppBackground
 import io.github.aislopworks.tvremote.update.UpdateState
 import io.github.aislopworks.tvremote.update.UpdateManager
 
@@ -54,7 +57,7 @@ fun App(viewModel: MainViewModel, onExit: () -> Unit) {
         snackbar.showSnackbar(text)
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(AppBackground)) {
         when (val s = screen) {
             Screen.Devices -> DevicesScreen(viewModel)
             Screen.AddTv -> AddTvScreen(viewModel)
@@ -158,7 +161,7 @@ private fun UpdatingScreen(title: String, detail: String, progress: Float?, onCa
             usePlatformDefaultWidth = false,
         ),
     ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Surface(modifier = Modifier.fillMaxSize().background(AppBackground), color = Color.Transparent) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(32.dp),
                 verticalArrangement = Arrangement.Center,

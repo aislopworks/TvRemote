@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -39,11 +40,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.aislopworks.tvremote.ui.theme.GlassBorder
+import io.github.aislopworks.tvremote.ui.theme.clearTopBarColors
 import io.github.aislopworks.tvremote.core.TvBrand
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,8 +60,10 @@ fun AddTvScreen(viewModel: MainViewModel) {
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = clearTopBarColors(),
                 title = { Text("Add a TV") },
                 navigationIcon = {
                     IconButton(onClick = { viewModel.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
@@ -81,7 +87,11 @@ fun AddTvScreen(viewModel: MainViewModel) {
                 )
             }
             discovery.found.forEach { tv ->
-                Card(Modifier.fillMaxWidth().clickable { viewModel.addDiscovered(tv) }) {
+                Card(
+                    Modifier.fillMaxWidth().clickable { viewModel.addDiscovered(tv) },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f)),
+                    border = GlassBorder,
+                ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Tv, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Column(Modifier.padding(start = 16.dp)) {
