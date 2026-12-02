@@ -24,19 +24,22 @@ class MainActivity : ComponentActivity() {
     }
 
     /** While the remote is open, the phone's own volume buttons change the TV's volume. */
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (viewModel.isRemoteOpen) {
-            val key = when (event.keyCode) {
-                KeyEvent.KEYCODE_VOLUME_UP -> RemoteKey.VOLUME_UP
-                KeyEvent.KEYCODE_VOLUME_DOWN -> RemoteKey.VOLUME_DOWN
-                else -> null
-            }
-            if (key != null) {
-                // Holding the button sends repeated key-down events, which repeat on the TV too.
-                if (event.action == KeyEvent.ACTION_DOWN) viewModel.press(key)
-                return true
-            }
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val key = volumeKey(keyCode) ?: return super.onKeyDown(keyCode, event)
+        // Holding the button sends repeated key-down events, which repeat on the TV too.
+        viewModel.press(key)
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        volumeKey(keyCode) != null || super.onKeyUp(keyCode, event)
+
+    private fun volumeKey(keyCode: Int): RemoteKey? {
+        if (!viewModel.isRemoteOpen) return null
+        return when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> RemoteKey.VOLUME_UP
+            KeyEvent.KEYCODE_VOLUME_DOWN -> RemoteKey.VOLUME_DOWN
+            else -> null
         }
-        return super.dispatchKeyEvent(event)
     }
 }

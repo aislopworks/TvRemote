@@ -116,13 +116,18 @@ private fun ManualEntry(onSubmit: (name: String, address: String, brand: TvBrand
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    val addressError = error
     OutlinedTextField(
         value = address,
         onValueChange = { address = it.take(64); error = null },
         label = { Text("IP address, e.g. 192.168.1.23") },
         singleLine = true,
-        isError = error != null,
-        supportingText = error?.let { { Text(it) } },
+        isError = addressError != null,
+        supportingText = if (addressError != null) {
+            { Text(addressError) }
+        } else {
+            null
+        },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
         modifier = Modifier.fillMaxWidth(),
     )
