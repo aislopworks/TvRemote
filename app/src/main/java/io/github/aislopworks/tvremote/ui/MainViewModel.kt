@@ -44,6 +44,12 @@ sealed interface PairState {
     data class Failed(val message: String) : PairState
 }
 
+sealed interface ManualState {
+    data object Idle : ManualState
+    data object Detecting : ManualState
+    data class Failed(val message: String, val canPickBrand: Boolean) : ManualState
+}
+
 data class DiscoveryState(val scanning: Boolean = false, val found: List<DiscoveredTv> = emptyList(), val scanned: Boolean = false)
 
 /**
@@ -73,6 +79,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** One-off messages shown in a snackbar, cleared by the UI once shown. */
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
+
+    private val _manualState = MutableStateFlow<ManualState>(ManualState.Idle)
+    val manualState: StateFlow<ManualState> = _manualState.asStateFlow()
+    private var detectJob: Job? = null
 
     private var discoveryJob: Job? = null
     private var pairJob: Job? = null
@@ -150,18 +160,54 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         discoveryJob?.cancel()
         discoveryJob = null
         _discovery.value = DiscoveryState()
+        detectJob?.cancel()
+        detectJob = null
+        _manualState.value = ManualState.Idle
     }
 
     // endregion
 
     // region Adding and pairing
 
-    /** Validates a manually typed TV and moves on to pairing. Returns an error to show, or null. */
-    fun addManually(name: String, address: String, brand: TvBrand): String? {
+    /** Fallback when detection fails: the user picked the brand themselves. */
+    fun addManually(name: String, address: String, brand: TvBrand) {
         val host = LocalNetwork.normalizeHost(address)
-            ?: return "That doesn't look like an IP address. It should look like 192.168.1.23."
+        if (host == null) {
+            _manualState.value = ManualState.Failed(BAD_ADDRESS, canPickBrand = true)
+            return
+        }
+        _manualState.value = ManualState.Idle
         startPairing(newDraft(name.ifBlank { brand.displayName }, host, brand))
-        return null
+    }
+
+    /**
+     * Works out which kind of TV is at a typed address, then moves on to pairing.
+     * Progress and errors are reported through [manualState].
+     */
+    fun detectAndAdd(name: String, address: String) {
+        val host = LocalNetwork.normalizeHost(address)
+        if (host == null) {
+            _manualState.value = ManualState.Failed(BAD_ADDRESS, canPickBrand = false)
+            return
+        }
+        if (detectJob?.isActive == true) return
+        _manualState.value = ManualState.Detecting
+        detectJob = viewModelScope.launch {
+            val found = container.brandDetector.detect(host)
+            if (found == null) {
+                _manualState.value = ManualState.Failed(
+                    "No TV answered at $host. Check the address and that the TV is on, or choose the brand yourself.",
+                    canPickBrand = true,
+                )
+            } else {
+                _manualState.value = ManualState.Idle
+                startPairing(newDraft(name.ifBlank { found.name }, found.host, found.brand))
+            }
+        }
+    }
+
+    fun clearManualError() {
+        if (_manualState.value is ManualState.Failed) _manualState.value = ManualState.Idle
     }
 
     fun addDiscovered(tv: DiscoveredTv) = startPairing(newDraft(tv.name, tv.host, tv.brand))
@@ -320,6 +366,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun messageShown() {
         _message.value = null
+    }
+
+    private companion object {
+        const val BAD_ADDRESS = "That doesn't look like an IP address. It should look like 192.168.1.23."
     }
 
     override fun onCleared() {

@@ -3,7 +3,7 @@
 A Wi-Fi TV remote for Android, built first for **Sony Bravia** TVs (around 2013 to 2016 and later),
 with beta support for **Roku**, **LG webOS** and **Samsung** (2016+) TVs.
 
-- Finds TVs on your Wi-Fi automatically, or you type the TV's IP address.
+- Finds every supported TV on your Wi-Fi automatically, or you type an IP address and it works out the brand itself.
 - Pairs once with a PIN shown on the TV, or with a pre-shared key.
 - Power, volume (also with the phone's own volume buttons), mute, channels, arrows and OK,
   back, home, options, input, info, numbers, and play/pause/stop/rewind/fast-forward.
