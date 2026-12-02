@@ -2,6 +2,7 @@ package io.github.aislopworks.tvremote.core.discovery
 
 import io.github.aislopworks.tvremote.core.LocalNetwork
 import io.github.aislopworks.tvremote.core.TvBrand
+import io.github.aislopworks.tvremote.core.UnsupportedBrand
 import io.github.aislopworks.tvremote.core.await
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -32,13 +33,27 @@ class BrandDetector(http: OkHttpClient) {
         val sony = async { probe { sony(h) } }
         val roku = async { probe { roku(h) } }
         val samsung = async { probe { samsung(h) } }
-        val lg = async { probe { lg(host) } }
-        // Answers that name the brand win over a merely open port.
-        val brand = sony.await() ?: roku.await() ?: samsung.await() ?: lg.await()
+        val androidTv = async { probe { if (anyOpen(host, ANDROID_TV_PORTS)) TvBrand.ANDROID_TV to null else null } }
+        val lg = async { probe { if (anyOpen(host, LG_PORTS)) TvBrand.LG to null else null } }
+        // Answers that name the brand win over a merely open port. Sony checks first, because
+        // Sony's Android models also open the Android TV ports but work better as a Bravia.
+        val brand = sony.await() ?: roku.await() ?: samsung.await() ?: androidTv.await() ?: lg.await()
         brand?.let { DiscoveredTv(host = host, brand = it.first, name = it.second ?: "${it.first.displayName} TV") }
     }
 
-    private suspend fun probe(block: suspend () -> Pair<TvBrand, String?>?): Pair<TvBrand, String?>? = try {
+    /**
+     * Recognises TVs this app can't control, by the ports their own apps use, so the user can be
+     * told why. Only call it after [detect] found nothing.
+     */
+    suspend fun detectUnsupported(host: String): UnsupportedTv? {
+        val brand = probe {
+            withContext(Dispatchers.IO) { UNSUPPORTED_PORTS.entries.firstOrNull { (_, port) -> isOpen(host, port) }?.key }
+                ?.let { it to null }
+        }?.first ?: return null
+        return UnsupportedTv(host = host, brand = brand, name = "${brand.displayName} TV")
+    }
+
+    private suspend fun <T> probe(block: suspend () -> Pair<T, String?>?): Pair<T, String?>? = try {
         withTimeoutOrNull(PROBE_TIMEOUT_MS + 500) { block() }
     } catch (e: CancellationException) {
         throw e
@@ -86,15 +101,24 @@ class BrandDetector(http: OkHttpClient) {
         }
     }
 
-    private suspend fun lg(host: String): Pair<TvBrand, String?>? = withContext(Dispatchers.IO) {
-        val open = intArrayOf(3000, 3001).any { port ->
-            runCatching { Socket().use { it.connect(InetSocketAddress(host, port), PROBE_TIMEOUT_MS.toInt()) } }.isSuccess
-        }
-        if (open) TvBrand.LG to null else null
+    private suspend fun anyOpen(host: String, ports: List<Int>): Boolean = withContext(Dispatchers.IO) {
+        ports.any { isOpen(host, it) }
     }
 
-    private companion object {
+    private fun isOpen(host: String, port: Int): Boolean =
+        runCatching { Socket().use { it.connect(InetSocketAddress(host, port), PROBE_TIMEOUT_MS.toInt()) } }.isSuccess
+
+    internal companion object {
         const val PROBE_TIMEOUT_MS = 2_500L
         const val MAX_BYTES = 64L * 1024
+        val ANDROID_TV_PORTS = listOf(6466, 6467)
+        val LG_PORTS = listOf(3000, 3001)
+
+        /** Control ports of brands this app can't drive, used only to say what the TV is. */
+        val UNSUPPORTED_PORTS = linkedMapOf(
+            UnsupportedBrand.HISENSE_VIDAA to 36669,
+            UnsupportedBrand.VIZIO to 7345,
+            UnsupportedBrand.PANASONIC to 55000,
+        )
     }
 }

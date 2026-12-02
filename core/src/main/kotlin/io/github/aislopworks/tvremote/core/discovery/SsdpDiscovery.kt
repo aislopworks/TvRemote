@@ -1,6 +1,7 @@
 package io.github.aislopworks.tvremote.core.discovery
 
 import io.github.aislopworks.tvremote.core.TvBrand
+import io.github.aislopworks.tvremote.core.UnsupportedBrand
 import io.github.aislopworks.tvremote.core.await
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -21,21 +22,29 @@ import java.net.SocketTimeoutException
 
 data class DiscoveredTv(val host: String, val brand: TvBrand, val name: String)
 
+/** A TV that was found but that this app can't control, with the reason to show the user. */
+data class UnsupportedTv(val host: String, val brand: UnsupportedBrand, val name: String)
+
+/**
+ * Something that answered an SSDP search. [brand] and [unsupported] are hints from its
+ * description; either may be null for routers, speakers and TVs that don't say who made them.
+ */
+data class SsdpDevice(val host: String, val name: String?, val brand: TvBrand?, val unsupported: UnsupportedBrand?)
+
 /**
  * Finds TVs on the local network with SSDP (the discovery part of UPnP). On Android the caller
  * must hold a Wi-Fi multicast lock while this runs, or replies may be filtered out.
  */
 class SsdpDiscovery(private val http: OkHttpClient) {
 
-    suspend fun discover(durationMs: Long = 4_000): List<DiscoveredTv> {
+    /** Every device that answered, one entry per address. */
+    suspend fun discover(durationMs: Long = 4_000): List<SsdpDevice> {
         val replies = collectReplies(durationMs)
         return coroutineScope {
             replies
                 .groupBy { it.host }
                 .map { (host, fromHost) -> async { identify(host, fromHost) } }
                 .awaitAll()
-                .filterNotNull()
-                .sortedWith(compareBy({ it.brand.ordinal }, { it.name }))
         }
     }
 
@@ -69,12 +78,13 @@ class SsdpDiscovery(private val http: OkHttpClient) {
         replies
     }
 
-    private suspend fun identify(host: String, replies: List<SsdpReply>): DiscoveredTv? {
+    private suspend fun identify(host: String, replies: List<SsdpReply>): SsdpDevice {
         val hint = replies.firstNotNullOfOrNull { brandFromHeaders(it) }
         val description = replies.firstNotNullOfOrNull { it.location }?.let { fetchDescription(it, host) }
-        val brand = hint ?: description?.let { brandFromManufacturer(it.manufacturer) } ?: return null
-        val name = description?.friendlyName?.takeIf { it.isNotBlank() } ?: "${brand.displayName} ($host)"
-        return DiscoveredTv(host = host, brand = brand, name = name)
+        val brand = hint ?: description?.let { brandFromManufacturer(it.manufacturer) }
+        val unsupported = if (brand == null) unsupportedFromManufacturer(description?.manufacturer) else null
+        val name = description?.friendlyName?.takeIf { it.isNotBlank() }
+        return SsdpDevice(host = host, name = name, brand = brand, unsupported = unsupported)
     }
 
     private suspend fun fetchDescription(location: String, host: String): DeviceDescription? {
@@ -158,6 +168,16 @@ class SsdpDiscovery(private val http: OkHttpClient) {
                 "roku" in m -> TvBrand.ROKU
                 "lg" in m -> TvBrand.LG
                 "samsung" in m -> TvBrand.SAMSUNG
+                else -> null
+            }
+        }
+
+        fun unsupportedFromManufacturer(manufacturer: String?): UnsupportedBrand? {
+            val m = manufacturer?.lowercase() ?: return null
+            return when {
+                "hisense" in m -> UnsupportedBrand.HISENSE_VIDAA
+                "vizio" in m -> UnsupportedBrand.VIZIO
+                "panasonic" in m -> UnsupportedBrand.PANASONIC
                 else -> null
             }
         }

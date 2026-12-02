@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -74,7 +75,7 @@ fun PairScreen(viewModel: MainViewModel, draft: TvDevice) {
                         modifier = Modifier.padding(start = 16.dp),
                     )
                 }
-                PairState.NeedsPin -> PinEntry { pin -> viewModel.pair(draft, pin = pin) }
+                PairState.NeedsPin -> PinEntry(androidTv = draft.brand == TvBrand.ANDROID_TV) { pin -> viewModel.pair(draft, pin = pin) }
                 is PairState.Failed -> {
                     Text(s.message, color = MaterialTheme.colorScheme.error)
                     PairOptions(draft, viewModel)
@@ -91,6 +92,10 @@ private fun PairOptions(draft: TvDevice, viewModel: MainViewModel) {
         TvBrand.SONY -> SonyOptions(onPin = { viewModel.pair(draft) }, onKey = { viewModel.pair(draft, preSharedKey = it) })
         TvBrand.ROKU -> {
             Text("Roku needs no pairing. If it fails, allow \"Control by mobile apps\" in the Roku's settings.")
+            Button(onClick = { viewModel.pair(draft) }, modifier = Modifier.fillMaxWidth()) { Text("Connect") }
+        }
+        TvBrand.ANDROID_TV -> {
+            Text("Tap Connect and your TV will show a 6-character code. You'll type it on the next screen.")
             Button(onClick = { viewModel.pair(draft) }, modifier = Modifier.fillMaxWidth()) { Text("Connect") }
         }
         TvBrand.LG, TvBrand.SAMSUNG -> {
@@ -130,17 +135,30 @@ private fun SonyOptions(onPin: () -> Unit, onKey: (String) -> Unit) {
 }
 
 @Composable
-private fun PinEntry(onSubmit: (String) -> Unit) {
+private fun PinEntry(androidTv: Boolean, onSubmit: (String) -> Unit) {
     var pin by rememberSaveable { mutableStateOf("") }
-    Text("Type the PIN shown on your TV", style = MaterialTheme.typography.titleMedium)
+    // Sony shows a 4-digit PIN; Android TV shows 6 characters made of 0-9 and A-F.
+    val minLength = if (androidTv) 6 else 4
+    Text(if (androidTv) "Type the code shown on your TV" else "Type the PIN shown on your TV", style = MaterialTheme.typography.titleMedium)
     OutlinedTextField(
         value = pin,
-        onValueChange = { value -> pin = value.filter(Char::isDigit).take(8) },
-        label = { Text("PIN") },
+        onValueChange = { value ->
+            pin = if (androidTv) {
+                value.uppercase().filter { it in '0'..'9' || it in 'A'..'F' }.take(6)
+            } else {
+                value.filter(Char::isDigit).take(8)
+            }
+        },
+        label = { Text(if (androidTv) "Code" else "PIN") },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { if (pin.length >= 4) onSubmit(pin) }),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (androidTv) KeyboardType.Ascii else KeyboardType.NumberPassword,
+            capitalization = KeyboardCapitalization.Characters,
+            autoCorrectEnabled = false,
+            imeAction = ImeAction.Done,
+        ),
+        keyboardActions = KeyboardActions(onDone = { if (pin.length >= minLength) onSubmit(pin) }),
         modifier = Modifier.fillMaxWidth(),
     )
-    Button(onClick = { onSubmit(pin) }, enabled = pin.length >= 4, modifier = Modifier.fillMaxWidth()) { Text("Connect") }
+    Button(onClick = { onSubmit(pin) }, enabled = pin.length >= minLength, modifier = Modifier.fillMaxWidth()) { Text("Connect") }
 }

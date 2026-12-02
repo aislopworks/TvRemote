@@ -2,6 +2,7 @@ package io.github.aislopworks.tvremote.ui
 
 import android.app.Application
 import android.content.Context
+import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,6 +15,8 @@ import io.github.aislopworks.tvremote.core.TvController
 import io.github.aislopworks.tvremote.core.TvDevice
 import io.github.aislopworks.tvremote.core.TvException
 import io.github.aislopworks.tvremote.core.discovery.DiscoveredTv
+import io.github.aislopworks.tvremote.core.discovery.TvScanner
+import io.github.aislopworks.tvremote.core.discovery.UnsupportedTv
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
@@ -27,6 +30,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.net.Inet4Address
 import java.util.UUID
 
 sealed interface Screen {
@@ -50,7 +54,13 @@ sealed interface ManualState {
     data class Failed(val message: String, val canPickBrand: Boolean) : ManualState
 }
 
-data class DiscoveryState(val scanning: Boolean = false, val found: List<DiscoveredTv> = emptyList(), val scanned: Boolean = false)
+data class DiscoveryState(
+    val scanning: Boolean = false,
+    val found: List<DiscoveredTv> = emptyList(),
+    /** TVs that were found but can't be controlled, shown with the reason. */
+    val unsupported: List<UnsupportedTv> = emptyList(),
+    val scanned: Boolean = false,
+)
 
 /**
  * Holds all UI state. Only the Application is referenced (never an Activity), every coroutine
@@ -141,8 +151,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val lock = wifi.createMulticastLock("tvremote-discovery").apply { setReferenceCounted(false) }
             try {
                 lock.acquire()
-                val found = container.discovery.discover()
-                _discovery.value = DiscoveryState(scanning = false, found = found, scanned = true)
+                val result = container.scanner.scan(subnetHosts())
+                _discovery.value = DiscoveryState(
+                    scanning = false,
+                    found = result.supported,
+                    unsupported = result.unsupported,
+                    scanned = true,
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -153,6 +168,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _discovery.update { it.copy(scanning = false) }
             }
         }
+    }
+
+    /** Every other address on the phone's current network, or none when it isn't on one. */
+    private fun subnetHosts(): List<String> {
+        val cm = getApplication<Application>().getSystemService(ConnectivityManager::class.java) ?: return emptyList()
+        val link = cm.activeNetwork?.let(cm::getLinkProperties) ?: return emptyList()
+        val own = link.linkAddresses.firstOrNull { it.address is Inet4Address && LocalNetwork.isLocal(it.address) }
+            ?: return emptyList()
+        return TvScanner.subnetHosts(own.address as Inet4Address, own.prefixLength)
     }
 
     /** Stops searching and forgets the results, so the next visit to "Add a TV" searches afresh. */
@@ -234,7 +258,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun pair(draft: TvDevice, preSharedKey: String? = null, pin: String? = null) {
         if (pairJob?.isActive == true) return
         val device = draft.copy(preSharedKey = preSharedKey?.trim()?.takeIf { it.isNotEmpty() })
-        val waitsForTv = device.brand == TvBrand.LG || device.brand == TvBrand.SAMSUNG
+        val waitsForTv = pin == null && (device.brand == TvBrand.LG || device.brand == TvBrand.SAMSUNG)
         _pairState.value = PairState.Working(waitingForTv = waitsForTv)
         pairJob = viewModelScope.launch {
             // Keep the same controller between "ask for PIN" and "send PIN".
