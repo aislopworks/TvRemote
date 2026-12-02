@@ -50,7 +50,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Section("Updates") {
-                Text("You have version ${BuildConfig.VERSION_NAME}.")
+                Text("You have Couch Remote version ${BuildConfig.VERSION_NAME}.")
                 Text(
                     "The app checks for a new version each time it starts.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
