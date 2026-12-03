@@ -41,8 +41,23 @@ Tip: give the TV a fixed IP address in your router's settings so the phone alway
    Opening it from another app, such as Samsung's My Files, can fail with "App not installed".
    Android will ask whether your browser may install apps.
    Tap **Settings**, switch on **Allow from this source**, go back and tap **Install**.
+   On a **Xiaomi, Redmi or POCO** phone, see [Installing on Xiaomi](#installing-on-xiaomi-redmi-or-poco) below if it won't install.
 4. Open **Couch Remote**, tap **Add your TV**, pick your Bravia from the list and tap **Show PIN on TV**
    (or type your pre-shared key).
+
+### Installing on Xiaomi, Redmi or POCO
+
+Xiaomi's MIUI and HyperOS add extra checks. Needs Android 8 or newer.
+
+1. Download the APK in **Chrome** and open it from Chrome's downloads, not from Xiaomi's File Manager.
+2. When asked, allow Chrome to install apps: **Settings > Apps > Manage apps > Chrome > Install unknown apps** (on
+   some versions **Settings > Privacy protection > Special permissions > Install unknown apps**) and switch it on.
+3. If Xiaomi's installer runs a "security scan" and refuses, tap **Install anyway** if offered. If it says you need
+   a Xiaomi account or blocks the install, switch off **Security > (gear) > Install apps > Security scan /
+   Enhanced protection** (wording varies), install, then switch it back on.
+4. If Google Play Protect says the app is unknown, tap **More details > Install anyway**.
+5. If it still says **App not installed**, an older copy signed differently may be on the phone:
+   uninstall any existing **Couch Remote** first, then try again.
 
 ### Updates
 
