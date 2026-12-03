@@ -96,6 +96,12 @@ jobs:
           ./gradlew --no-configuration-cache :app:assembleRelease
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/couch-remote-$APP_VERSION_NAME.apk"
+          # Fail the release if the APK isn't signed with v1, v2 and v3 (Xiaomi installers need v1).
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          "$APKSIGNER" verify -v "dist/couch-remote-$APP_VERSION_NAME.apk" | tee dist-verify.txt
+          grep -q "v1 scheme (JAR signing): true" dist-verify.txt
+          grep -q "v2 scheme (APK Signature Scheme v2): true" dist-verify.txt
+          rm dist-verify.txt
           cd dist && sha256sum "couch-remote-$APP_VERSION_NAME.apk" > "couch-remote-$APP_VERSION_NAME.apk.sha256"
 
       - name: Publish release

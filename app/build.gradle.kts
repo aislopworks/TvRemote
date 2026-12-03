@@ -48,7 +48,12 @@ android {
                 storePassword = releaseKeystorePassword
                 keyAlias = "tvremote"
                 keyPassword = releaseKeystorePassword
-                enableV1Signing = false
+                // v1 (JAR) signing is not needed by Android 7+, but some phone makers'
+                // installers and file managers (Xiaomi MIUI/HyperOS, some Samsung My Files
+                // versions) still check it and reject the APK with "App not installed" or
+                // "package appears to be invalid" when it is missing. Same key, so updates
+                // still install over older versions.
+                enableV1Signing = true
                 enableV2Signing = true
                 enableV3Signing = true
             }
